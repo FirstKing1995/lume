@@ -1,6 +1,16 @@
 {
-  "atualizado": "2026-12-10T12:47:40.002Z",
+  "atualizado": "2026-12-10T12:53:13.575Z",
   "livros": [
+    {
+      "id": "votos-de-silencio",
+      "titulo": "Votos de Silêncio",
+      "autor": "Luciana Cambraia e Radassa Andrade",
+      "arquivo": "livros/votos-de-silencio.epub",
+      "capa": "capas/votos-de-silencio.jpg",
+      "formato": "epub",
+      "tamanho": 907169,
+      "adicionado": "2026-12-10T12:53:11.964Z"
+    },
     {
       "id": "vows-of-silence",
       "titulo": "Vows of Silence",
