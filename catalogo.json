@@ -1,1 +1,15 @@
-{ "livros": [] }
+{
+  "atualizado": "2026-12-10T12:47:40.002Z",
+  "livros": [
+    {
+      "id": "vows-of-silence",
+      "titulo": "Vows of Silence",
+      "autor": "Luciana Cambraia and Radassa Andrade",
+      "arquivo": "livros/vows-of-silence.epub",
+      "capa": "capas/vows-of-silence.jpg",
+      "formato": "epub",
+      "tamanho": 906146,
+      "adicionado": "2026-12-10T12:47:40.001Z"
+    }
+  ]
+}
