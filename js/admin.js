@@ -24,6 +24,7 @@ const status = (id, msg, tipo = '') => { const p = $(id); p.textContent = msg; p
 async function gh(caminho, opcoes = {}) {
   const r = await fetch(`https://api.github.com/repos/${cfg.repo}${caminho}`, {
     ...opcoes,
+    cache: 'no-store', // o navegador guardava a resposta por 60 s e o envio seguinte partia de uma versão velha
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${cfg.token}`,
@@ -46,29 +47,44 @@ const paraBase64 = blob => new Promise((ok, erro) => {
   fr.readAsDataURL(blob)
 })
 
-// Um commit só com várias mudanças: [{ path, blob } | { path, texto } | { path, apagar: true }]
-async function commitar(mudancas, mensagem, aoProgredir) {
-  const ref = await gh(`/git/ref/heads/${encodeURIComponent(cfg.ramo)}`)
-  const base = await gh(`/git/commits/${ref.object.sha}`)
-  const arvore = []
-  let n = 0
-  for (const m of mudancas) {
-    if (m.apagar) { arvore.push({ path: m.path, mode: '100644', type: 'blob', sha: null }); continue }
-    aoProgredir?.(m, ++n)
-    const corpo = m.texto != null
-      ? { content: m.texto, encoding: 'utf-8' }
-      : { content: await paraBase64(m.blob), encoding: 'base64' }
-    const b = await gh('/git/blobs', { method: 'POST', body: JSON.stringify(corpo) })
-    arvore.push({ path: m.path, mode: '100644', type: 'blob', sha: b.sha })
+const espera = ms => new Promise(r => setTimeout(r, ms))
+
+// Um commit só com várias mudanças: [{ path, blob } | { path, texto } | { path, apagar: true }].
+// `montar(catalogo)` recebe o catálogo lido do mesmo commit que serve de base e devolve as mudanças.
+// Se o ramo mudou no meio (422/409), lê tudo de novo e tenta outra vez; os arquivos já enviados não sobem de novo.
+async function commitar(montar, mensagem, aoProgredir) {
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      const ref = await gh(`/git/ref/heads/${encodeURIComponent(cfg.ramo)}`)
+      const base = await gh(`/git/commits/${ref.object.sha}`)
+      const mudancas = montar(await lerCatalogo(ref.object.sha))
+      const arvore = []
+      let n = 0
+      for (const m of mudancas) {
+        if (m.apagar) { arvore.push({ path: m.path, mode: '100644', type: 'blob', sha: null }); continue }
+        aoProgredir?.(m, ++n, mudancas.length)
+        if (!m.sha) {
+          const corpo = m.texto != null
+            ? { content: m.texto, encoding: 'utf-8' }
+            : { content: await paraBase64(m.blob), encoding: 'base64' }
+          m.sha = (await gh('/git/blobs', { method: 'POST', body: JSON.stringify(corpo) })).sha
+        }
+        arvore.push({ path: m.path, mode: '100644', type: 'blob', sha: m.sha })
+      }
+      const nova = await gh('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: base.tree.sha, tree: arvore }) })
+      const commit = await gh('/git/commits', { method: 'POST', body: JSON.stringify({ message: mensagem, tree: nova.sha, parents: [ref.object.sha] }) })
+      await gh(`/git/refs/heads/${encodeURIComponent(cfg.ramo)}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha }) })
+      return
+    } catch (e) {
+      if ((e.status === 422 || e.status === 409) && tentativa < 4) { await espera(1500 * (tentativa + 1)); continue }
+      throw e
+    }
   }
-  const nova = await gh('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: base.tree.sha, tree: arvore }) })
-  const commit = await gh('/git/commits', { method: 'POST', body: JSON.stringify({ message: mensagem, tree: nova.sha, parents: [ref.object.sha] }) })
-  await gh(`/git/refs/heads/${encodeURIComponent(cfg.ramo)}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha }) })
 }
 
-async function lerCatalogo() {
+async function lerCatalogo(ref = cfg.ramo) {
   try {
-    const r = await gh(`/contents/catalogo.json?ref=${encodeURIComponent(cfg.ramo)}`)
+    const r = await gh(`/contents/catalogo.json?ref=${encodeURIComponent(ref)}`)
     const bytes = Uint8Array.from(atob(r.content.replace(/\n/g, '')), c => c.charCodeAt(0))
     return JSON.parse(new TextDecoder().decode(bytes))
   } catch (e) {
@@ -84,7 +100,7 @@ const textoCatalogo = cat => JSON.stringify({ atualizado: new Date().toISOString
 async function conectar() {
   status('#status-conexao', 'Conectando...')
   try {
-    const info = await fetch(`https://api.github.com/repos/${cfg.repo}`, { headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json' } })
+    const info = await fetch(`https://api.github.com/repos/${cfg.repo}`, { cache: 'no-store', headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github+json' } })
     if (info.status === 401) throw new Error('Token inválido ou expirado.')
     if (info.status === 404) throw new Error('Repositório não encontrado ou o token não tem acesso a ele.')
     const dados = await info.json()
@@ -189,9 +205,11 @@ $('#btn-publicar').addEventListener('click', async () => {
   btn.disabled = true
   try {
     status('#status-envio', 'Lendo o catálogo...')
+    // só para escolher nomes de arquivo que não colidam; o catálogo final é relido dentro do commit
     const cat = await lerCatalogo()
     const usados = new Set(cat.livros.map(l => l.id))
     const mudancas = []
+    const novos = []
     for (const item of pendentes) {
       item.estado = 'enviando'
       let id = slug(item.titulo)
@@ -202,13 +220,17 @@ $('#btn-publicar').addEventListener('click', async () => {
       const capa = item.capa ? `capas/${id}.jpg` : null
       mudancas.push({ path: arquivo, blob: item.arquivo, nome: item.titulo })
       if (capa) mudancas.push({ path: capa, blob: item.capa, nome: item.titulo + ' (capa)' })
-      cat.livros.unshift({ id, titulo: item.titulo.trim() || 'Sem título', autor: item.autor.trim(), arquivo, capa, formato: item.formato, tamanho: item.arquivo.size, adicionado: new Date().toISOString() })
+      novos.push({ id, titulo: item.titulo.trim() || 'Sem título', autor: item.autor.trim(), arquivo, capa, formato: item.formato, tamanho: item.arquivo.size, adicionado: new Date().toISOString() })
     }
     renderFila()
-    mudancas.push({ path: 'catalogo.json', texto: textoCatalogo(cat) })
-    const totalEnvios = mudancas.length
-    await commitar(mudancas, pendentes.length === 1 ? `Livro: ${pendentes[0].titulo}` : `Livros: ${pendentes.length} novos`,
-      (m, n) => status('#status-envio', `Enviando ${m.nome || m.path} (${n} de ${totalEnvios})...`))
+    // o catálogo é montado de novo a cada tentativa, a partir da versão mais recente
+    const montar = atual => {
+      const ids = new Set(novos.map(l => l.id))
+      atual.livros = [...novos, ...atual.livros.filter(l => !ids.has(l.id))]
+      return [...mudancas, { path: 'catalogo.json', texto: textoCatalogo(atual), nome: 'catálogo' }]
+    }
+    await commitar(montar, pendentes.length === 1 ? `Livro: ${pendentes[0].titulo}` : `Livros: ${pendentes.length} novos`,
+      (m, n, total) => status('#status-envio', `Enviando ${m.nome || m.path} (${n} de ${total})...`))
     pendentes.forEach(p => (p.estado = 'ok'))
     renderFila()
     status('#status-envio', 'Publicado. A estante mostra os novos livros em cerca de 1 minuto.', 'ok')
@@ -282,22 +304,24 @@ $('#btn-salvar-cat').addEventListener('click', async () => {
   const btn = $('#btn-salvar-cat')
   btn.disabled = true
   try {
-    const cat = await lerCatalogo()
-    const mudancas = []
-    cat.livros = cat.livros.filter(l => {
-      const ed = edicoes.get(l.id)
-      if (!ed) return true
-      if (ed.remover) {
-        mudancas.push({ path: l.arquivo, apagar: true })
-        if (l.capa) mudancas.push({ path: l.capa, apagar: true })
-        return false
-      }
-      if (ed.titulo != null) l.titulo = ed.titulo.trim() || l.titulo
-      if (ed.autor != null) l.autor = ed.autor.trim()
-      return true
-    })
-    mudancas.push({ path: 'catalogo.json', texto: textoCatalogo(cat) })
-    await commitar(mudancas, remover.length ? `Remove ${remover.length} livro(s) e atualiza catálogo` : 'Atualiza catálogo')
+    const montar = cat => {
+      const mudancas = []
+      cat.livros = cat.livros.filter(l => {
+        const ed = edicoes.get(l.id)
+        if (!ed) return true
+        if (ed.remover) {
+          mudancas.push({ path: l.arquivo, apagar: true })
+          if (l.capa) mudancas.push({ path: l.capa, apagar: true })
+          return false
+        }
+        if (ed.titulo != null) l.titulo = ed.titulo.trim() || l.titulo
+        if (ed.autor != null) l.autor = ed.autor.trim()
+        return true
+      })
+      mudancas.push({ path: 'catalogo.json', texto: textoCatalogo(cat) })
+      return mudancas
+    }
+    await commitar(montar, remover.length ? `Remove ${remover.length} livro(s) e atualiza catálogo` : 'Atualiza catálogo')
     aviso('Alterações salvas')
     await carregarPublicados()
   } catch (e) {
