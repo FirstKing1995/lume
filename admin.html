@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data: https://raw.githubusercontent.com; font-src 'self' blob: data:; connect-src 'self' blob: data: https://api.github.com; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f1e7">
+<title>Lume · Administrador</title>
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css?v=2">
+<link rel="stylesheet" href="css/admin.css?v=2">
+</head>
+<body>
+<main class="adm">
+  <header class="topo">
+    <h1 class="marca"><svg class="ic"><use href="#i-lume"/></svg>Lume <small>admin</small></h1>
+    <a class="btn-sec" href="./">Ver estante</a>
+  </header>
+
+  <!-- CONEXÃO -->
+  <section class="cartao" id="sec-conexao">
+    <h2>Conexão com o GitHub</h2>
+    <p class="ajuda">Os livros ficam guardados no repositório do site. Para enviar, cole um token do GitHub com permissão de escrita só neste repositório. Ele fica salvo apenas neste aparelho.</p>
+    <details class="passo-a-passo">
+      <summary>Como criar o token (2 minutos)</summary>
+      <ol>
+        <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
+        <li>Nome: <em>lume-admin</em>. Validade: a que preferir.</li>
+        <li>Em <em>Repository access</em>, escolha <em>Only select repositories</em> e marque <strong id="nome-repo-dica">lume</strong>.</li>
+        <li>Em <em>Permissions</em>, abra <em>Repository permissions</em> e coloque <em>Contents</em> em <strong>Read and write</strong>.</li>
+        <li>Clique em <em>Generate token</em>, copie e cole abaixo.</li>
+      </ol>
+    </details>
+    <form id="form-conexao" class="campos">
+      <label>Repositório<input id="repo" required placeholder="usuario/repositorio" autocomplete="off" spellcheck="false"></label>
+      <label>Ramo<input id="ramo" required value="main" autocomplete="off" spellcheck="false"></label>
+      <label class="largo">Token<input id="token" type="password" required placeholder="github_pat_..." autocomplete="off" spellcheck="false"></label>
+      <label class="chave largo"><input type="checkbox" id="lembrar" checked> Lembrar neste aparelho</label>
+      <div class="largo linha-botoes">
+        <button class="btn" id="btn-conectar">Conectar</button>
+        <button class="btn-sec" type="button" id="btn-sair" hidden>Desconectar</button>
+      </div>
+    </form>
+    <p id="status-conexao" class="status"></p>
+  </section>
+
+  <!-- ENVIO -->
+  <section class="cartao" id="sec-envio" hidden>
+    <h2>Enviar livros</h2>
+    <label class="soltar" id="soltar">
+      <svg class="ic"><use href="#i-subir"/></svg>
+      <strong>Escolher arquivos</strong>
+      <span>ou arraste aqui. EPUB, PDF, MOBI, AZW3, FB2, CBZ ou TXT, até 95 MB cada.</span>
+      <input type="file" id="arquivos" multiple hidden accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.fb2,.fbz,.cbz,.txt">
+    </label>
+    <ul id="fila" class="fila"></ul>
+    <div class="linha-botoes" id="acoes-fila" hidden>
+      <button class="btn" id="btn-publicar">Publicar</button>
+      <button class="btn-sec" id="btn-limpar">Limpar lista</button>
+    </div>
+    <p id="status-envio" class="status"></p>
+  </section>
+
+  <!-- PUBLICADOS -->
+  <section class="cartao" id="sec-publicados" hidden>
+    <div class="cab">
+      <h2>Livros publicados <span id="qtd" class="qtd"></span></h2>
+      <button class="btn-sec" id="btn-salvar-cat" hidden>Salvar alterações</button>
+    </div>
+    <div class="busca"><svg class="ic"><use href="#i-busca"/></svg><input id="filtro-adm" type="search" placeholder="Filtrar"></div>
+    <ul id="publicados" class="fila"></ul>
+    <p class="ajuda">Depois de publicar, o GitHub Pages leva cerca de 1 minuto para mostrar as mudanças na estante.</p>
+  </section>
+</main>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-lume" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-subir" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-desfazer" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  </defs>
+</svg>
+
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

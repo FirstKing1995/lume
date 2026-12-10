@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<meta name="theme-color" content="#f6f1e7">
+<meta name="description" content="Lume: sua estante de livros no celular. EPUB, PDF, MOBI, AZW3, FB2, CBZ e TXT.">
+<title>Lume</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/icone-192.png">
+<link rel="stylesheet" href="css/app.css?v=2">
+</head>
+<body>
+
+<!-- ============ BIBLIOTECA ============ -->
+<section id="biblioteca" class="tela ativa">
+  <header class="topo">
+    <h1 class="marca"><svg class="ic"><use href="#i-lume"/></svg>Lume</h1>
+    <div class="acoes">
+      <button class="btn-ic" id="btn-importar" title="Abrir arquivo do aparelho" aria-label="Abrir arquivo do aparelho"><svg class="ic"><use href="#i-mais"/></svg></button>
+      <button class="btn-ic" id="btn-sobre" title="Ajuda" aria-label="Ajuda"><svg class="ic"><use href="#i-ajuda"/></svg></button>
+    </div>
+  </header>
+
+  <div class="busca">
+    <svg class="ic"><use href="#i-busca"/></svg>
+    <input id="filtro" type="search" placeholder="Buscar por título ou autor" autocomplete="off">
+  </div>
+
+  <div class="abas" role="tablist">
+    <button class="aba ativa" data-aba="todos">Todos</button>
+    <button class="aba" data-aba="lendo">Lendo</button>
+    <button class="aba" data-aba="lidos">Lidos</button>
+    <button class="aba" data-aba="meus">No aparelho</button>
+  </div>
+
+  <div id="continuar" class="continuar" hidden></div>
+
+  <div id="estante" class="estante"></div>
+  <p id="vazio" class="vazio" hidden></p>
+
+  <input id="arquivo" type="file" hidden multiple accept=".epub,.pdf,.mobi,.azw,.azw3,.prc,.fb2,.fbz,.cbz,.txt,application/epub+zip,application/pdf">
+</section>
+
+<!-- ============ LEITOR ============ -->
+<section id="leitor" class="tela">
+  <div id="palco"></div>
+
+  <header id="barra-topo" class="barra barra-topo">
+    <button class="btn-ic" id="btn-voltar" aria-label="Voltar para a estante"><svg class="ic"><use href="#i-voltar"/></svg></button>
+    <div class="titulo-leitor"><strong id="l-titulo"></strong><span id="l-capitulo"></span></div>
+    <button class="btn-ic" id="btn-buscar" aria-label="Buscar no livro"><svg class="ic"><use href="#i-busca"/></svg></button>
+    <button class="btn-ic" id="btn-marcar" aria-label="Marcar página"><svg class="ic"><use href="#i-marca"/></svg></button>
+  </header>
+
+  <footer id="barra-baixo" class="barra barra-baixo">
+    <div class="progresso">
+      <input id="deslizar" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Posição no livro">
+      <div class="info-prog"><span id="l-pct">0%</span><span id="l-pos"></span></div>
+    </div>
+    <nav class="ferramentas">
+      <button data-painel="sumario"><svg class="ic"><use href="#i-sumario"/></svg><span>Sumário</span></button>
+      <button data-painel="notas"><svg class="ic"><use href="#i-nota"/></svg><span>Notas</span></button>
+      <button id="btn-ouvir"><svg class="ic"><use href="#i-ouvir"/></svg><span>Ouvir</span></button>
+      <button data-painel="ajustes"><svg class="ic"><use href="#i-texto"/></svg><span>Ajustes</span></button>
+    </nav>
+  </footer>
+
+  <div id="pagina-rodape" class="pagina-rodape"></div>
+
+  <!-- barra de seleção de texto -->
+  <div id="selecao" class="selecao" hidden>
+    <div class="cores">
+      <button data-cor="amarelo" class="cor amarelo" aria-label="Destacar em amarelo"></button>
+      <button data-cor="verde" class="cor verde" aria-label="Destacar em verde"></button>
+      <button data-cor="azul" class="cor azul" aria-label="Destacar em azul"></button>
+      <button data-cor="rosa" class="cor rosa" aria-label="Destacar em rosa"></button>
+    </div>
+    <button data-acao="nota"><svg class="ic"><use href="#i-nota"/></svg><span>Nota</span></button>
+    <button data-acao="copiar"><svg class="ic"><use href="#i-copiar"/></svg><span>Copiar</span></button>
+    <button data-acao="definir"><svg class="ic"><use href="#i-livro"/></svg><span>Definir</span></button>
+    <button data-acao="ouvir"><svg class="ic"><use href="#i-ouvir"/></svg><span>Ouvir</span></button>
+    <button data-acao="apagar" hidden><svg class="ic"><use href="#i-lixo"/></svg><span>Apagar</span></button>
+  </div>
+
+  <!-- player de leitura em voz alta -->
+  <div id="player" class="player" hidden>
+    <button class="btn-ic" id="tts-ant" aria-label="Trecho anterior"><svg class="ic"><use href="#i-ant"/></svg></button>
+    <button class="btn-ic grande" id="tts-play" aria-label="Pausar"><svg class="ic"><use href="#i-pausa"/></svg></button>
+    <button class="btn-ic" id="tts-prox" aria-label="Próximo trecho"><svg class="ic"><use href="#i-prox"/></svg></button>
+    <select id="tts-vel" aria-label="Velocidade">
+      <option value="0.8">0,8x</option><option value="1" selected>1x</option><option value="1.2">1,2x</option><option value="1.5">1,5x</option><option value="2">2x</option>
+    </select>
+    <button class="btn-ic" id="tts-fechar" aria-label="Parar leitura"><svg class="ic"><use href="#i-fechar"/></svg></button>
+  </div>
+
+  <!-- painéis -->
+  <div id="veu" class="veu" hidden></div>
+
+  <aside id="p-sumario" class="painel" hidden>
+    <header><h2>Sumário</h2><button class="btn-ic fechar-painel" aria-label="Fechar"><svg class="ic"><use href="#i-fechar"/></svg></button></header>
+    <div class="painel-corpo"><ol id="sumario" class="sumario"></ol></div>
+  </aside>
+
+  <aside id="p-notas" class="painel" hidden>
+    <header><h2>Notas e marcadores</h2><button class="btn-ic fechar-painel" aria-label="Fechar"><svg class="ic"><use href="#i-fechar"/></svg></button></header>
+    <div class="painel-corpo">
+      <div class="seg"><button class="ativa" data-lista="destaques">Destaques</button><button data-lista="marcadores">Marcadores</button></div>
+      <ul id="lista-notas" class="lista-notas"></ul>
+      <button id="btn-exportar" class="btn-sec"><svg class="ic"><use href="#i-baixar"/></svg>Exportar destaques</button>
+    </div>
+  </aside>
+
+  <aside id="p-buscar" class="painel" hidden>
+    <header>
+      <form id="form-busca" class="busca dentro"><svg class="ic"><use href="#i-busca"/></svg><input id="termo" type="search" placeholder="Buscar no livro" enterkeyhint="search" autocomplete="off"></form>
+      <button class="btn-ic fechar-painel" aria-label="Fechar"><svg class="ic"><use href="#i-fechar"/></svg></button>
+    </header>
+    <div class="painel-corpo"><p id="busca-status" class="status"></p><ul id="resultados" class="resultados"></ul></div>
+  </aside>
+
+  <aside id="p-ajustes" class="painel painel-baixo" hidden>
+    <header><h2>Ajustes de leitura</h2><button class="btn-ic fechar-painel" aria-label="Fechar"><svg class="ic"><use href="#i-fechar"/></svg></button></header>
+    <div class="painel-corpo ajustes">
+      <div class="linha temas">
+        <button data-tema="claro" class="t-claro">Aa</button>
+        <button data-tema="sepia" class="t-sepia">Aa</button>
+        <button data-tema="escuro" class="t-escuro">Aa</button>
+        <button data-tema="preto" class="t-preto">Aa</button>
+      </div>
+      <div class="linha so-texto">
+        <span class="rot">Tamanho</span>
+        <div class="passo"><button id="fonte-menos" aria-label="Diminuir letra">A-</button><output id="fonte-val">100%</output><button id="fonte-mais" aria-label="Aumentar letra">A+</button></div>
+      </div>
+      <div class="linha so-texto">
+        <span class="rot">Fonte</span>
+        <div class="seg mini" id="seg-fonte"><button data-fonte="original">Do livro</button><button data-fonte="serif">Serifada</button><button data-fonte="sans">Sem serifa</button></div>
+      </div>
+      <div class="linha so-texto">
+        <span class="rot">Espaço</span>
+        <div class="seg mini" id="seg-espaco"><button data-espaco="1.3">Justo</button><button data-espaco="1.55">Normal</button><button data-espaco="1.85">Amplo</button></div>
+      </div>
+      <div class="linha so-texto">
+        <span class="rot">Margem</span>
+        <div class="seg mini" id="seg-margem"><button data-margem="4">Pequena</button><button data-margem="7">Média</button><button data-margem="11">Grande</button></div>
+      </div>
+      <div class="linha so-texto">
+        <span class="rot">Modo</span>
+        <div class="seg mini" id="seg-fluxo"><button data-fluxo="paginated">Páginas</button><button data-fluxo="scrolled">Rolagem</button></div>
+      </div>
+      <div class="linha so-fixo">
+        <span class="rot">Zoom</span>
+        <div class="seg mini" id="seg-zoom"><button data-zoom="fit-page">Página</button><button data-zoom="fit-width">Largura</button><button data-zoom="1.5">150%</button><button data-zoom="2">200%</button></div>
+      </div>
+      <label class="linha chave so-texto"><span class="rot">Justificar texto</span><input type="checkbox" id="opt-justificar"></label>
+      <label class="linha chave"><span class="rot">Manter tela ligada</span><input type="checkbox" id="opt-tela"></label>
+    </div>
+  </aside>
+
+  <div id="carregando" class="carregando" hidden><div class="roda"></div><p>Abrindo livro</p></div>
+</section>
+
+<!-- ============ AJUDA ============ -->
+<dialog id="dlg-sobre" class="dlg">
+  <h2>Como usar</h2>
+  <ul class="dicas">
+    <li><strong>Virar página:</strong> toque na borda direita ou esquerda, ou arraste para o lado.</li>
+    <li><strong>Menu:</strong> toque no meio da página.</li>
+    <li><strong>Destacar:</strong> segure sobre uma palavra e arraste para selecionar.</li>
+    <li><strong>Seus arquivos:</strong> use o botão <em>+</em> para abrir um livro que está no aparelho. Ele fica salvo só neste aparelho.</li>
+    <li><strong>Instalar:</strong> no menu do navegador, escolha <em>Adicionar à tela inicial</em>. Livros já abertos funcionam sem internet.</li>
+  </ul>
+  <p class="formatos">Formatos: EPUB, PDF, MOBI, AZW3, FB2, CBZ e TXT.</p>
+  <div class="dlg-acoes"><a class="btn-sec" href="admin.html">Área do administrador</a><button class="btn" data-fechar>Entendi</button></div>
+</dialog>
+
+<dialog id="dlg-nota" class="dlg">
+  <h2>Nota</h2>
+  <blockquote id="nota-trecho"></blockquote>
+  <textarea id="nota-texto" rows="4" placeholder="Escreva sua nota"></textarea>
+  <div class="dlg-acoes"><button class="btn-sec" data-fechar>Cancelar</button><button class="btn" id="nota-salvar">Salvar</button></div>
+</dialog>
+
+<dialog id="dlg-livro" class="dlg">
+  <h2 id="dl-titulo"></h2>
+  <p id="dl-autor" class="sub"></p>
+  <div class="dlg-acoes coluna">
+    <button class="btn" id="dl-abrir">Abrir</button>
+    <button class="btn-sec" id="dl-lido">Marcar como lido</button>
+    <button class="btn-sec" id="dl-zerar">Recomeçar do início</button>
+    <button class="btn-sec perigo" id="dl-remover" hidden>Remover do aparelho</button>
+    <button class="btn-sec" data-fechar>Fechar</button>
+  </div>
+</dialog>
+
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+
+<!-- Ícones (Lucide, licença ISC) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-lume" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-livro" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-marca" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+    <symbol id="i-sumario" viewBox="0 0 24 24"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></symbol>
+    <symbol id="i-nota" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/></symbol>
+    <symbol id="i-ouvir" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+    <symbol id="i-texto" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-copiar" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-ant" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></symbol>
+    <symbol id="i-prox" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></symbol>
+    <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-aparelho" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  </defs>
+</svg>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
